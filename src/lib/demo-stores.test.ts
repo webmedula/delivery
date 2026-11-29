@@ -23,6 +23,7 @@ describe("lojas demo", () => {
   });
 
   it("cupom da campanha existe na loja", () => {
-    for (const store of DEMO_STORES) expect(store.coupons.map((c) => c.code)).toContain(store.campaign.coupon);
+    // O cartão fidelidade não tem pedidos online, então a campanha vai sem cupom.
+    for (const store of DEMO_STORES.filter((s) => s.businessType !== "LOYALTY")) expect(store.coupons.map((c) => c.code)).toContain(store.campaign.coupon);
   });
 });

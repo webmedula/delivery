@@ -34,7 +34,7 @@ export async function listCustomers(store: Store, opts: { q?: string; sort?: Cus
     select: { id: true, name: true, phone: true, marketingOptIn: true, createdAt: true },
   });
   const ids = customers.map((c) => c.id);
-  const [stats, loyalty] = await Promise.all([
+  const [stats, loyalty, visits] = await Promise.all([
     ids.length
       ? db.order.groupBy({
           by: ["customerId"],
@@ -45,17 +45,24 @@ export async function listCustomers(store: Store, opts: { q?: string; sort?: Cus
         })
       : [],
     getLoyaltyStamps(store, ids),
+    // Compras no balcão com selo também contam como compra (cartão fidelidade sem cardápio).
+    ids.length
+      ? db.loyaltyStamp.groupBy({ by: ["customerId"], where: { storeId: store.id, customerId: { in: ids }, kind: "STAMP" }, _count: true, _max: { createdAt: true } })
+      : [],
   ]);
   const byId = new Map(stats.map((s) => [s.customerId, s]));
+  const visitsById = new Map(visits.map((v) => [v.customerId, v]));
+  const latest = (a: Date | null | undefined, b: Date | null | undefined) => (a && b ? (a > b ? a : b) : (a ?? b ?? null));
 
   const rows: CustomerRow[] = customers.map((c) => {
     const s = byId.get(c.id);
     const l = loyalty.get(c.id);
+    const v = visitsById.get(c.id);
     return {
       ...c,
-      orders: s?._count ?? 0,
+      orders: (s?._count ?? 0) + (v?._count ?? 0),
       totalCents: s?._sum.totalCents ?? 0,
-      lastOrderAt: s?._max.createdAt ?? null,
+      lastOrderAt: latest(s?._max.createdAt, v?._max.createdAt),
       stamps: store.loyaltyEnabled ? (l?.stamps ?? 0) : null,
       rewardAvailable: !!l?.rewardAvailable,
     };

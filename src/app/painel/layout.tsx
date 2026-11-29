@@ -9,9 +9,22 @@ import { modulesFor, termsFor } from "@/lib/niche";
 type NavItem = { href: string; label: string };
 
 /** Menu do painel conforme os módulos ligados para a loja (src/lib/niche.ts). */
-function navFor(store: Parameters<typeof modulesFor>[0]): NavItem[] {
+function navFor(store: Parameters<typeof modulesFor>[0] & { loyaltyEnabled: boolean }): NavItem[] {
   const modules = modulesFor(store);
   const terms = termsFor(store.businessType);
+  // Só o cartão fidelidade: sem cardápio, pedidos nem pagamentos online.
+  if (modules.loyaltyOnly)
+    return [
+      { href: "/painel/fidelidade", label: "Dar selo" },
+      { href: "/painel/clientes", label: "Clientes" },
+      { href: "/painel/promocoes", label: "Cartão e prêmio" },
+      { href: "/painel/campanhas", label: "Promoções" },
+      { href: "/painel/loja", label: "Minha loja" },
+      { href: "/painel/assinatura", label: "Assinatura" },
+    ];
+  const rest = store.loyaltyEnabled
+    ? [...baseRest.slice(0, 1), { href: "/painel/fidelidade", label: "Selos" }, ...baseRest.slice(1)]
+    : baseRest;
   if (modules.booking)
     return [
       { href: "/painel/agenda", label: "Agenda" },
@@ -33,7 +46,7 @@ function navFor(store: Parameters<typeof modulesFor>[0]): NavItem[] {
   ];
 }
 
-const rest: NavItem[] = [
+const baseRest: NavItem[] = [
   { href: "/painel/clientes", label: "Clientes" },
   { href: "/painel/promocoes", label: "Cupons" },
   { href: "/painel/campanhas", label: "Promoções" },
@@ -75,7 +88,7 @@ export default async function PainelLayout({ children }: { children: React.React
           </nav>
           <div className="ml-auto flex items-center gap-2">
             {!support && isAdminEmail(user.email) && <Link href="/admin" className="btn-ghost">Administração</Link>}
-            <a href={`/loja/${store.slug}`} target="_blank" className="btn-ghost">{store.businessType === "BOOKING" ? "Ver agenda online" : `Ver ${terms.catalogLower}`}</a>
+            <a href={`/loja/${store.slug}`} target="_blank" className="btn-ghost">{store.businessType === "BOOKING" ? "Ver agenda online" : store.businessType === "LOYALTY" ? "Ver cartão do cliente" : `Ver ${terms.catalogLower}`}</a>
             <form action={logout}><button className="btn-ghost">Sair</button></form>
           </div>
         </div>

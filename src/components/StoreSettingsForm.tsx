@@ -10,18 +10,21 @@ type Values = {
   deliveryFee: string; minOrder: string; acceptsDelivery: boolean; acceptsPickup: boolean; isOpen: boolean;
   deliveryMinutesMin: string; deliveryMinutesMax: string; pickupMinutesMin: string; pickupMinutesMax: string;
   hasZones: boolean;
-  businessType: "FOOD" | "RETAIL" | "PREORDER" | "BOOKING"; whatsappCheckout: boolean;
+  businessType: "FOOD" | "RETAIL" | "PREORDER" | "BOOKING" | "LOYALTY"; whatsappCheckout: boolean;
 };
 
 export function StoreSettingsForm({ store }: { store: Values }) {
   const [state, action, pending] = useActionState(updateStoreSettings, undefined);
   const [logo, setLogo] = useState<string[]>(store.logoUrl ? [store.logoUrl] : []);
   const booking = store.businessType === "BOOKING";
+  const loyaltyOnly = store.businessType === "LOYALTY";
   return (
     <form action={action} className="card space-y-4">
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input type="checkbox" name="isOpen" defaultChecked={store.isOpen} /> {booking ? "Agenda aberta para novos agendamentos" : "Loja aberta para pedidos agora"}
-      </label>
+      {loyaltyOnly ? <input type="hidden" name="isOpen" value="on" /> : (
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" name="isOpen" defaultChecked={store.isOpen} /> {booking ? "Agenda aberta para novos agendamentos" : "Loja aberta para pedidos agora"}
+        </label>
+      )}
       <div>
         <label className="label" htmlFor="businessType">Tipo de negócio</label>
         <select id="businessType" name="businessType" defaultValue={store.businessType} className="input">
@@ -30,6 +33,9 @@ export function StoreSettingsForm({ store }: { store: Values }) {
         <p className="mt-1 text-xs text-stone-500">Muda os textos e os recursos do painel e do catálogo (ex.: cor, tamanho e estoque na loja de roupas).</p>
         {store.businessType === "PREORDER" && (
           <p className="mt-1 text-xs text-brand-700">Antecedência, dias, horários, limite por dia e sinal ficam em <a href="/painel/encomendas" className="font-medium underline">Agenda</a>.</p>
+        )}
+        {loyaltyOnly && (
+          <p className="mt-1 text-xs text-brand-700">Selos e prêmio ficam em <a href="/painel/promocoes" className="font-medium underline">Cartão e prêmio</a>. O logo e a cor aparecem no cartão do cliente e na Carteira do Google.</p>
         )}
         {booking && (
           <p className="mt-1 text-xs text-brand-700">Horários de cada profissional ficam em <a href="/painel/profissionais" className="font-medium underline">Profissionais</a>; antecedência, cancelamento e sinal, em <a href="/painel/agenda#regras" className="font-medium underline">Agenda</a>.</p>
@@ -48,16 +54,16 @@ export function StoreSettingsForm({ store }: { store: Values }) {
           <input type="hidden" name="logoUrl" value={logo[0] ?? ""} />
         </div>
         <div>
-          <label className="label">Cor do cardápio</label>
+          <label className="label">{loyaltyOnly ? "Cor do cartão" : "Cor do cardápio"}</label>
           <input type="color" name="themeColor" defaultValue={store.themeColor || "#ea580c"} className="h-10 w-20 cursor-pointer rounded-lg border border-stone-300 bg-white p-1" />
         </div>
       </div>
       <div><label className="label">Endereço</label><input name="address" defaultValue={store.address} className="input" /></div>
-      {booking ? (
+      {booking || loyaltyOnly ? (
         <>
           <input type="hidden" name="deliveryFee" value={store.deliveryFee} />
           <input type="hidden" name="minOrder" value={store.minOrder} />
-          <input type="hidden" name="acceptsPickup" value="on" />
+          {booking && <input type="hidden" name="acceptsPickup" value="on" />}
         </>
       ) : <>
       <div className="grid gap-4 sm:grid-cols-2">

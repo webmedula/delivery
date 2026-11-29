@@ -17,7 +17,7 @@ type StoreInfo = {
   slug: string; name: string; description: string | null; address: string | null; logoUrl: string | null; whatsapp: string | null;
   accepting: boolean; demo: boolean; pixKey: boolean;
   loyalty: string | null;
-  reward: { type: "PERCENT" | "FIXED"; value: number } | null;
+  reward: { type: "PERCENT" | "FIXED"; value: number; gift?: string | null } | null;
   online: { pix: boolean; card: boolean };
   depositPercent: number;
   minNotice: string | null;
@@ -98,7 +98,7 @@ export function BookingFlow({ store, sections, pros, customer }: { store: StoreI
   }
 
   const rewardActive = useReward && !!customer?.loyalty?.rewardAvailable && !!store.reward;
-  const discount = rewardActive
+  const discount = rewardActive && !store.reward!.gift
     ? Math.min(subtotal, store.reward!.type === "PERCENT" ? Math.round((subtotal * store.reward!.value) / 100) : store.reward!.value)
     : (coupon?.discountCents ?? 0);
   const total = subtotal - discount;
@@ -448,7 +448,7 @@ export function BookingFlow({ store, sections, pros, customer }: { store: StoreI
             {customer?.loyalty?.rewardAvailable && store.reward && (
               <label className="flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 p-3 text-sm text-brand-700">
                 <input type="checkbox" checked={useReward} onChange={(e) => setUseReward(e.target.checked)} />
-                <span>★ Usar minha recompensa de fidelidade</span>
+                <span>★ {store.reward.gift ? `Pegar meu prêmio: ${store.reward.gift}` : "Usar minha recompensa de fidelidade"}</span>
               </label>
             )}
             {!rewardActive && (

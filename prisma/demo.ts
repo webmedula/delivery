@@ -55,6 +55,8 @@ type DemoStore = {
     /** Atendimentos por profissional em um dia cheio (fração dos horários ocupados no passado). */
     occupancy: number;
   };
+  /** Prêmio em produto do cartão fidelidade (no lugar do desconto). */
+  loyaltyGift?: string;
   /** Nomes dos clientes (padrão: CUSTOMERS). */
   customerNames?: string[];
   /** Público da campanha (padrão: all). */
@@ -480,6 +482,34 @@ export const DEMO_STORES: DemoStore[] = [
       ],
     },
   },
+  {
+    // Só o cartão fidelidade (tipo LOYALTY): sem cardápio, selos dados no balcão.
+    key: "fidelidade",
+    color: "#7c2d12",
+    slug: "doce-grao-cafe",
+    name: "Doce Grão Café",
+    description: "Café especial, pão de queijo e doces da casa. A cada compra, um selo no cartão.",
+    address: "Rua 10, 250 - Setor Oeste",
+    deliveryFeeCents: 0,
+    minOrderCents: 0,
+    acceptsPickup: false,
+    acceptsDelivery: false,
+    businessType: "LOYALTY",
+    loyalty: { ordersRequired: 10, type: "PERCENT", value: 10, minOrderCents: 0 },
+    loyaltyGift: "1 café coado + pão de queijo",
+    customerNames: [
+      "Ana Paula Ribeiro", "Carlos Eduardo Silva", "Fernanda Lopes", "Marcos Vinícius", "Júlia Andrade", "Ricardo Moura",
+      "Bianca Freitas", "Paulo César", "Letícia Campos", "Renato Duarte", "Sofia Cardoso", "Igor Nascimento",
+      "Tatiane Rezende", "Vitor Hugo", "Natália Prado", "Otávio Brandão", "Priscila Melo", "Daniel Fontes",
+    ],
+    coupons: [],
+    campaign: { name: "Volta pro café", message: "Oi, {nome}! Saudade de você aqui na {loja}. Seu cartão está te esperando: {link}", coupon: "" },
+    campaignAudience: "inactive",
+    orders: 0,
+    itemsPerOrder: [1, 1],
+    hours: [7, 19],
+    menu: {},
+  },
 ];
 
 // Clientes fictícios. Telefones com DDD 00 (não existe): links de WhatsApp não chegam a ninguém.
@@ -593,6 +623,7 @@ async function createDemoStore(tx: Prisma.TransactionClient, demo: DemoStore, pl
       loyaltyRewardType: loyalty.type,
       loyaltyRewardValue: loyalty.value,
       loyaltyMinOrderCents: loyalty.minOrderCents,
+      loyaltyRewardGift: demo.loyaltyGift ?? null,
       createdAt: new Date(now.getTime() - 45 * DAY),
       users: { create: { id: demoUserId(demo.key), name: `${demo.name} (demo)`, email: demoEmail(demo.key), passwordHash } },
     },
@@ -698,6 +729,13 @@ async function createDemoStore(tx: Prisma.TransactionClient, demo: DemoStore, pl
     for (const c of customers) if ((r -= c.weight) < 0) return c;
     return customers[0];
   };
+
+  // Cartão fidelidade: selos e prêmios dados no balcão nos últimos 30 dias, aniversários e avisos.
+  if (demo.businessType === "LOYALTY") {
+    await createCounterStamps(tx, demo, storeId, customers, now, rand);
+    await createCampaign(tx, demo, storeId, customers, coupons, now);
+    return;
+  }
 
   // Barbearia: profissionais e agenda (histórico, hoje e próximos dias) em vez de pedidos.
   if (demo.booking) {
@@ -967,6 +1005,36 @@ async function createCampaign(
 type DemoCustomer = { id: string; name: string; phone: string; weight: number };
 
 /**
+ * Cartão fidelidade demo: cada cliente com selos dados no balcão (alguns já trocaram o prêmio),
+ * uns perto do prêmio, um com o cartão completo e três aniversariantes na semana (para os avisos).
+ */
+async function createCounterStamps(tx: Prisma.TransactionClient, demo: DemoStore, storeId: string, customers: DemoCustomer[], now: Date, rand: () => number) {
+  const required = demo.loyalty.ordersRequired;
+  // Selos totais por cliente (o primeiro é o mais fiel). 19 = 1 prêmio trocado + 9 (falta 1); 10 = cartão completo.
+  const totals = [19, 10, 9, 23, 8, 14, 7, 6, 12, 5, 4, 9, 3, 2, 3, 1, 2, 1];
+  const names = ["Equipe do caixa", `${demo.name} (demo)`];
+  const rows: Prisma.LoyaltyStampCreateManyInput[] = [];
+  for (const [i, c] of customers.entries()) {
+    const total = totals[i] ?? 1;
+    // Selos espalhados nos últimos 30 dias, do mais antigo para o mais novo.
+    const times = Array.from({ length: total }, () => now.getTime() - Math.floor(rand() * 30 * DAY) - 60 * 60_000).sort((a, b) => a - b);
+    for (const [j, t] of times.entries()) {
+      rows.push({ storeId, customerId: c.id, kind: "STAMP", count: 1, byName: names[j % 2], createdAt: new Date(t) });
+      // A cada cartão completo antes do último selo, o cliente trocou o prêmio.
+      if ((j + 1) % required === 0 && j + 1 < total) rows.push({ storeId, customerId: c.id, kind: "REWARD", count: 1, byName: names[0], createdAt: new Date(t + 5 * 60_000) });
+    }
+  }
+  await tx.loyaltyStamp.createMany({ data: rows });
+  // Aniversários: hoje, daqui a 3 dias e daqui a 6 dias (e o resto espalhado no ano).
+  const mmdd = (d: Date) => `${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  const brNow = new Date(now.getTime() - 3 * 60 * 60_000);
+  for (const [i, c] of customers.entries()) {
+    const offset = i === 0 ? 0 : i === 4 ? 3 : i === 7 ? 6 : 20 + i * 19;
+    await tx.customer.update({ where: { id: c.id }, data: { birthday: mmdd(new Date(brNow.getTime() + offset * DAY)), updatedAt: new Date(now.getTime() - i * 60_000) } });
+  }
+}
+
+/**
  * Agenda da barbearia demo: profissionais, histórico dos últimos 30 dias (com algumas faltas),
  * o dia de hoje cheio e os próximos dias ficando mais vazios. Clientes fiéis perto da recompensa.
  */
@@ -1156,6 +1224,7 @@ export type DemoResult = { name: string; slug: string; email: string; created: b
 export async function setupDemoStores(db: PrismaClient, { reset = true, password }: { reset?: boolean; password?: string } = {}): Promise<DemoResult> {
   for (const demo of DEMO_STORES) await assertFree(db, demo);
   const plan = (await db.plan.findUnique({ where: { code: "completo" } })) ?? (await db.plan.findFirstOrThrow({ orderBy: { priceCents: "desc" } }));
+  const loyaltyPlan = (await db.plan.findUnique({ where: { code: "fidelidade" } })) ?? plan;
   const passwordHash = await bcrypt.hash(password || process.env.DEMO_PASSWORD || DEFAULT_DEMO_PASSWORD, 10);
   const now = new Date();
   const result: DemoResult = [];
@@ -1169,7 +1238,7 @@ export async function setupDemoStores(db: PrismaClient, { reset = true, password
     await db.$transaction(
       async (tx) => {
         await tx.store.deleteMany({ where: { id, isDemo: true } });
-        await createDemoStore(tx, demo, plan.id, passwordHash, now);
+        await createDemoStore(tx, demo, demo.businessType === "LOYALTY" ? loyaltyPlan.id : plan.id, passwordHash, now);
       },
       { timeout: 60_000 },
     );

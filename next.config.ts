@@ -10,6 +10,7 @@ const NOINDEX_PATHS = [
   "/entrar",
   "/cadastro/:path*",
   "/painel/:path*",
+  "/selo/:path*",
   "/admin/:path*",
   "/api/:path*",
   "/entregador/:path*",
@@ -20,6 +21,7 @@ const NOINDEX_PATHS = [
   "/loja/:slug/agendamento/:path*",
   "/loja/:slug/mesa/:path*",
   "/loja/:slug/app/:path*",
+  "/loja/:slug/carteira",
 ];
 
 const nextConfig: NextConfig = {

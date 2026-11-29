@@ -16,6 +16,7 @@ export const NICHES: NicheInfo[] = [
   { value: "RETAIL", param: "loja", title: "Loja de roupas e acessórios", examples: "Moda, calçados, bolsas, bijuterias" },
   { value: "PREORDER", param: "encomendas", title: "Encomendas", examples: "Bolos, doces, salgados para festa, marmitas da semana" },
   { value: "BOOKING", param: "barbearia", title: "Barbearia e salão", examples: "Agendamento de horários com cada profissional" },
+  { value: "LOYALTY", param: "fidelidade", title: "Só o cartão fidelidade", examples: "Café, confeitaria, sorveteria, padaria: selo a cada compra no balcão" },
 ];
 
 /** Próximos nichos, mostrados como "em breve" no cadastro. */
@@ -38,16 +39,19 @@ export function modulesFor(store: StoreForModules) {
   const retail = store.businessType === "RETAIL";
   const preorder = store.businessType === "PREORDER";
   const booking = store.businessType === "BOOKING";
+  const loyaltyOnly = store.businessType === "LOYALTY";
   return {
+    /** Só o cartão fidelidade: sem cardápio, sem pedidos online. O painel abre no "Dar selo". */
+    loyaltyOnly,
     /** Agenda de horários com profissionais (barbearia, salão). Substitui o quadro de pedidos. */
     booking,
     /** Encomendas com dia e horário marcados, antecedência mínima e sinal. */
     preorder,
     /** Entregadores e bairros: só para quem entrega. */
-    couriers: store.acceptsDelivery && !booking,
-    deliveryZones: store.acceptsDelivery && !booking,
+    couriers: store.acceptsDelivery && !booking && !loyaltyOnly,
+    deliveryZones: store.acceptsDelivery && !booking && !loyaltyOnly,
     /** Tempo estimado de preparo/entrega mostrado ao cliente. */
-    eta: !retail && !preorder && !booking,
+    eta: !retail && !preorder && !booking && !loyaltyOnly,
     /** Cor e tamanho com estoque por variação. */
     variants: retail,
     /** Tela de estoque no painel. */
@@ -55,9 +59,9 @@ export function modulesFor(store: StoreForModules) {
     /** Catálogo em grade com fotos grandes (vitrine), em vez da lista do cardápio. */
     gridCatalog: retail,
     /** Envio pelos Correios/transportadora com tabela de frete. */
-    shipping: !booking && (retail || !!store.acceptsShipping),
+    shipping: !booking && !loyaltyOnly && (retail || !!store.acceptsShipping),
     /** Pedido na mesa por QR code: bares, lanchonetes, pizzarias e restaurantes. */
-    tables: !retail && !booking,
+    tables: !retail && !booking && !loyaltyOnly,
   };
 }
 
@@ -123,6 +127,18 @@ const TERMS: Record<BusinessType, Terms> = {
     productExample: "Preço, ex.: 45,00",
     poweredBy: "Agendamento online por",
   },
+  LOYALTY: {
+    catalog: "Cartão fidelidade",
+    catalogLower: "cartão fidelidade",
+    preparing: "Em preparo",
+    acceptAction: "Aceitar",
+    startAction: "Começar",
+    preparingMessage: "foi aceito",
+    emptyCatalog: "",
+    categoryPlaceholder: "",
+    productExample: "",
+    poweredBy: "Cartão fidelidade por",
+  },
 };
 
 export function termsFor(type: BusinessType = "FOOD"): Terms {
@@ -180,6 +196,15 @@ export function signupDefaultsFor(type: BusinessType) {
     return {
       store: { businessType: type, acceptsDelivery: false, acceptsPickup: true },
       categories: ["Cabelo", "Barba", "Combos"],
+    };
+  if (type === "LOYALTY")
+    return {
+      // Sem cardápio: só o cartão. Já nasce ligado, com 10 selos e um prêmio para a loja ajustar.
+      store: {
+        businessType: type, acceptsDelivery: false, acceptsPickup: false,
+        loyaltyEnabled: true, loyaltyOrdersRequired: 10, loyaltyRewardGift: "1 produto grátis da casa",
+      },
+      categories: [] as string[],
     };
   return { store: { businessType: type }, categories: [] as string[] };
 }

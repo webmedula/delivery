@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { canTakeOrders } from "@/lib/subscription";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
-import { discountCents } from "@/lib/discounts";
+import { rewardDiscountCents, rewardFromStore, rewardNote } from "@/lib/discounts";
 import { createOrderPayment, onlineMethods, cancelAwaitingOrder } from "@/lib/payments";
 import { normalizeCpfCnpj } from "@/lib/cpf-cnpj";
 import { MIN_ONLINE_PAYMENT_CENTS } from "@/lib/payment-events";
@@ -117,7 +117,8 @@ export async function placeBooking(input: z.input<typeof schema>): Promise<Place
   if (data.useReward) {
     const status = trusted && known ? await getLoyaltyStatus(store, known.id) : null;
     if (!status?.rewardAvailable) return { ok: false, error: "A recompensa de fidelidade não está disponível." };
-    discount = discountCents(subtotal, { type: store.loyaltyRewardType, value: store.loyaltyRewardValue });
+    // Prêmio em produto não desconta: vai como observação do pedido para a loja separar.
+    discount = rewardDiscountCents(subtotal, rewardFromStore(store));
     loyaltyReward = true;
   } else if (data.couponCode?.trim()) {
     const { coupon, check } = await evaluateCoupon(store.id, data.couponCode, known?.id ?? null, subtotal);
@@ -172,7 +173,7 @@ export async function placeBooking(input: z.input<typeof schema>): Promise<Place
             customerId,
             customerName: data.customerName,
             customerPhone: phone,
-            notes: data.notes || null,
+            notes: loyaltyReward ? rewardNote(rewardFromStore(store), data.notes) : data.notes || null,
             subtotalCents: subtotal,
             deliveryFeeCents: 0,
             discountCents: discount,

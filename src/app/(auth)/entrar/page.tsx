@@ -8,8 +8,8 @@ const ERRORS: Record<string, string> = {
   "google-outra-conta": "Este e-mail já está ligado a outra conta Google. Entre com a conta Google de antes ou com e-mail e senha.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const erro = (await searchParams).erro;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; voltar?: string }> }) {
+  const { erro, voltar } = await searchParams;
   return (
     <>
       <h1 className="mb-4 text-lg font-semibold">Entrar no painel</h1>
@@ -22,7 +22,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           { name: "email", label: "E-mail", type: "email", autoComplete: "email" },
           { name: "password", label: "Senha", type: "password", autoComplete: "current-password" },
         ]}
-      />
+      >
+        {/* Volta para a tela que pediu login (ex.: QR do cartão fidelidade lido no celular da loja). */}
+        {voltar?.startsWith("/painel/") && <input type="hidden" name="voltar" value={voltar} />}
+      </AuthForm>
       <p className="mt-4 text-center text-sm text-stone-600">
         Ainda não tem loja? <Link href="/cadastro" className="font-medium text-brand-700">Criar grátis</Link>
       </p>

@@ -3,11 +3,12 @@ import { Logo } from "@/components/Logo";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { TRIAL_DAYS } from "@/lib/subscription";
+import { plansFor } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const plans = await db.plan.findMany({ where: { active: true }, orderBy: { priceCents: "asc" } });
+  const plans = plansFor("FOOD", await db.plan.findMany({ where: { active: true }, orderBy: { priceCents: "asc" } }));
   return (
     <main>
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5">

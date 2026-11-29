@@ -9,6 +9,8 @@ async function main() {
     { code: "basico", name: "Básico", priceCents: 4990, maxProducts: 50, maxOrdersMonth: 300 },
     { code: "profissional", name: "Profissional", priceCents: 8990, maxProducts: 200, maxOrdersMonth: 0 },
     { code: "completo", name: "Completo", priceCents: 14990, maxProducts: 0, maxOrdersMonth: 0 },
+    // Só o cartão fidelidade (lojas do tipo LOYALTY, sem cardápio). Ver src/lib/plans.ts.
+    { code: "fidelidade", name: "Fidelidade", priceCents: 3990, maxProducts: 0, maxOrdersMonth: 0 },
   ];
   for (const p of plans) await db.plan.upsert({ where: { code: p.code }, update: p, create: p });
 

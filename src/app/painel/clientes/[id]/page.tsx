@@ -51,6 +51,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             storeName={store.name}
             accountUrl={`${await storeUrl(store.slug)}/conta`}
           />
+          {store.loyaltyEnabled && <Link href={`/painel/fidelidade/${customer.id}`} className="btn-ghost">Dar selo</Link>}
           <a href={whatsappLink(customer.phone, `Olá, ${customer.name.split(" ")[0]}! Aqui é da ${store.name}.`)} target="_blank" className="btn">Chamar no WhatsApp</a>
         </div>
       </div>
