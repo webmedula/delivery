@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 // da marcação "noindex", mas vale também para respostas que não são HTML (redirecionamentos, API).
 // Os cardápios públicos (/loja/[slug] e /loja/[slug]/produto/[id]) continuam indexáveis,
 // exceto os das lojas demo (ver generateMetadata desses arquivos).
+// Arquivos de apoio (ícones, manifest) também levam noindex: o Google os rastreia ao ler o
+// <head> do cardápio e, sem o cabeçalho, eles aparecem como "Rastreada, mas não indexada".
 const NOINDEX_PATHS = [
   "/", // apresentação do sistema; a página de vendas oficial é webtenda.com.br
   "/entrar",
@@ -23,6 +25,10 @@ const NOINDEX_PATHS = [
   "/loja/:slug/mesa/:path*",
   "/loja/:slug/app/:path*",
   "/loja/:slug/carteira",
+  "/loja/:slug/icon",
+  "/loja/:slug/apple-icon",
+  "/icon.svg",
+  "/apple-icon.png",
 ];
 
 const nextConfig: NextConfig = {
