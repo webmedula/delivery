@@ -21,6 +21,9 @@ Há dois caminhos: **Easypanel** (mais simples, logo abaixo) ou **CyberPanel com
      # Opcional: "Entrar com Google" (ver seção "Login com Google")
      GOOGLE_CLIENT_ID=
      GOOGLE_CLIENT_SECRET=
+     # Opcional: cartão fidelidade na Carteira do Google (ver seção "Carteira do Google")
+     GOOGLE_WALLET_ISSUER_ID=
+     GOOGLE_WALLET_KEY=
      # Opcional: Google Agenda das barbearias (ver seção "Google Agenda")
      GOOGLE_AGENDA=
      ```
@@ -168,6 +171,30 @@ para os e-mails listados em `ADMIN_EMAILS`.
 
 Faça nessa ordem: o cadastro não confirma e-mail, então quem se cadastrar com um e-mail
 que já está em `ADMIN_EMAILS` vira administrador.
+
+## Carteira do Google (cartão fidelidade)
+
+O botão "Adicionar à Carteira do Google" aparece no cartão do cliente **só quando**
+`GOOGLE_WALLET_ISSUER_ID` e `GOOGLE_WALLET_KEY` estão preenchidos. É grátis.
+
+1. No [Google Cloud Console](https://console.cloud.google.com/), no projeto WebTenda:
+   **APIs e serviços > Biblioteca**, procure **Google Wallet API** e clique em **Ativar**.
+2. **IAM e administrador > Contas de serviço > Criar conta de serviço**: nome `webtenda-wallet`,
+   sem papéis. Abra a conta criada > **Chaves > Adicionar chave > Criar nova chave > JSON**.
+   Baixa um arquivo `.json` (guarde, ele é a senha).
+3. Em [pay.google.com/business/console](https://pay.google.com/business/console), entre com a
+   mesma conta Google, crie o emissor (nome WebTenda) e aceite os termos. Anote o
+   **ID do emissor** (número grande no topo).
+4. No console da Wallet: **Usuários > Convidar usuário**, cole o e-mail da conta de serviço
+   (termina em `iam.gserviceaccount.com`) com acesso **Desenvolvedor**.
+5. No Easypanel: `GOOGLE_WALLET_ISSUER_ID` = o ID do emissor; `GOOGLE_WALLET_KEY` = o conteúdo
+   inteiro do `.json` (pode colar em uma linha ou em base64). Reinicie o app.
+6. Enquanto o emissor está em modo de teste, só contas cadastradas em **Usuários de teste**
+   conseguem salvar o cartão. Para liberar para todos: console da Wallet > **Google Wallet API >
+   Solicitar acesso de publicação** (o Google revisa em alguns dias).
+
+O cartão é atualizado sozinho a cada selo; quando falta 1 selo ou o cartão completa, o celular do
+cliente recebe um aviso da Carteira.
 
 ## Login com Google
 

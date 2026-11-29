@@ -9,7 +9,7 @@ import { quoteOrder } from "@/lib/order-calc";
 import { canTakeOrders } from "@/lib/subscription";
 import { parseBRLToCents } from "@/lib/money";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
-import { discountCents } from "@/lib/discounts";
+import { rewardDiscountCents, rewardFromStore, rewardNote } from "@/lib/discounts";
 import { cancelAwaitingOrder, createOrderPayment, onlineMethods } from "@/lib/payments";
 import { normalizeCpfCnpj } from "@/lib/cpf-cnpj";
 import { MIN_ONLINE_PAYMENT_CENTS } from "@/lib/payment-events";
@@ -167,7 +167,8 @@ export async function placeOrder(input: z.input<typeof schema>): Promise<PlaceOr
   if (data.useReward) {
     const status = trusted && known ? await getLoyaltyStatus(store, known.id) : null;
     if (!status?.rewardAvailable) return { ok: false, error: "A recompensa de fidelidade não está disponível." };
-    discount = discountCents(quote.subtotalCents, { type: store.loyaltyRewardType, value: store.loyaltyRewardValue });
+    // Prêmio em produto não desconta: vai como observação do pedido para a loja separar.
+    discount = rewardDiscountCents(quote.subtotalCents, rewardFromStore(store));
     loyaltyReward = true;
   } else if (data.couponCode?.trim()) {
     const { coupon, check } = await evaluateCoupon(store.id, data.couponCode, known?.id ?? null, quote.subtotalCents);
@@ -248,7 +249,7 @@ export async function placeOrder(input: z.input<typeof schema>): Promise<PlaceOr
             tableLabel: table?.label ?? null,
             etaMinutesMin: eta?.min ?? null,
             etaMinutesMax: eta?.max ?? null,
-            notes: data.notes || null,
+            notes: loyaltyReward ? rewardNote(rewardFromStore(store), data.notes) : data.notes || null,
             subtotalCents: quote.subtotalCents,
             deliveryFeeCents: quote.deliveryFeeCents,
             discountCents: discount,

@@ -25,6 +25,7 @@ import { parseMinutesRange, stampsFor } from "@/lib/delivery";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { releaseStock } from "@/lib/stock";
 import { modulesFor, isBusinessType } from "@/lib/niche";
+import { syncWalletCard, syncWalletClass } from "@/lib/google-wallet";
 import { parseVariantRows, splitList } from "@/lib/variants";
 import { tablesToCreate } from "@/lib/tables";
 
@@ -41,7 +42,7 @@ export async function updateOrderStatus(formData: FormData) {
   if (!ORDER_STATUSES.includes(status)) return;
   const order = await db.order.findFirst({
     where: { id, storeId },
-    select: { acceptedAt: true, dispatchedAt: true, completedAt: true, canceledAt: true },
+    select: { acceptedAt: true, dispatchedAt: true, completedAt: true, canceledAt: true, customerId: true },
   });
   if (!order) return;
   // Ao marcar como enviado, o código de rastreio pode vir junto.
@@ -49,6 +50,8 @@ export async function updateOrderStatus(formData: FormData) {
   await db.order.updateMany({ where: { id, storeId }, data: { status, ...stampsFor(status, order), ...tracking } });
   // Pedido cancelado: as peças voltam para o estoque.
   if (status === "CANCELED") await releaseStock(db, id);
+  // Pedido concluído vale selo: atualiza o cartão na Carteira do Google.
+  if (status === "COMPLETED" || status === "CANCELED") await syncWalletCard(storeId, order.customerId);
   revalidatePath("/painel");
   revalidatePath("/painel/historico");
 }
@@ -389,7 +392,8 @@ export async function updateStoreSettings(_: SettingsState, formData: FormData):
 
   const acceptsDelivery = formData.get("acceptsDelivery") === "on";
   const acceptsPickup = formData.get("acceptsPickup") === "on";
-  if (!acceptsDelivery && !acceptsPickup && !(await db.store.findUnique({ where: { id: storeId }, select: { acceptsShipping: true } }))?.acceptsShipping)
+  const loyaltyOnly = (await db.store.findUnique({ where: { id: storeId }, select: { businessType: true } }))?.businessType === "LOYALTY";
+  if (!loyaltyOnly && !acceptsDelivery && !acceptsPickup && !(await db.store.findUnique({ where: { id: storeId }, select: { acceptsShipping: true } }))?.acceptsShipping)
     return { error: "Ative entrega, retirada ou o envio pelos Correios (em Envios)." };
   const businessType = get("businessType");
   const whatsappCheckout = formData.get("whatsappCheckout") === "on";
@@ -419,6 +423,8 @@ export async function updateStoreSettings(_: SettingsState, formData: FormData):
     },
   });
   if (previousLogo !== (logoUrl || null)) await deleteUnusedImages(storeId, [previousLogo]);
+  const saved = await db.store.findUnique({ where: { id: storeId } });
+  if (saved?.loyaltyEnabled) await syncWalletClass(saved);
   revalidatePath("/painel", "layout");
   return { ok: true };
 }
@@ -507,26 +513,32 @@ export async function deleteCoupon(formData: FormData) {
 }
 
 export async function updateLoyalty(_: PromoState, formData: FormData): Promise<PromoState> {
-  const { storeId } = await requireStoreUser();
+  const { storeId, store } = await requireStoreUser();
   const get = (k: string) => String(formData.get(k) ?? "").trim();
   const enabled = formData.get("loyaltyEnabled") === "on";
   const ordersRequired = Number(get("ordersRequired"));
   if (!Number.isInteger(ordersRequired) || ordersRequired < 2 || ordersRequired > 50)
-    return { error: "O número de pedidos deve ser de 2 a 50." };
-  const discount = parseDiscount(get("type"), get("value"));
+    return { error: "O número de selos deve ser de 2 a 50." };
+  // Prêmio em produto (ex.: "1 cookie com sorvete") ou desconto no próximo pedido.
+  const gift = get("type") === "GIFT" ? get("gift").replace(/\s+/g, " ").slice(0, 60) : "";
+  if (get("type") === "GIFT" && gift.length < 2) return { error: "Escreva qual é o prêmio, ex.: 1 café grátis." };
+  const discount = gift ? { type: store.loyaltyRewardType, value: store.loyaltyRewardValue } : parseDiscount(get("type"), get("value"));
   if ("error" in discount) return discount;
   const minOrderCents = parseBRLToCents(get("minOrder") || "0");
   if (minOrderCents === null) return { error: "Valor mínimo inválido." };
-  await db.store.update({
+  const updated = await db.store.update({
     where: { id: storeId },
     data: {
-      loyaltyEnabled: enabled,
+      // Cartão fidelidade sem cardápio: o programa é o produto, fica sempre ligado.
+      loyaltyEnabled: enabled || store.businessType === "LOYALTY",
       loyaltyOrdersRequired: ordersRequired,
       loyaltyRewardType: discount.type,
       loyaltyRewardValue: discount.value,
+      loyaltyRewardGift: gift || null,
       loyaltyMinOrderCents: minOrderCents,
     },
   });
+  await syncWalletClass(updated);
   revalidatePath("/painel", "layout");
   return { ok: true };
 }

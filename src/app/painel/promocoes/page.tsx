@@ -18,6 +18,30 @@ export default async function PromotionsPage() {
   ]);
   const usesById = new Map(uses.map((u) => [u.couponId, u]));
   const now = new Date();
+  const loyaltyOnly = store.businessType === "LOYALTY";
+  const loyaltyForm = (
+    <LoyaltyForm
+      enabled={store.loyaltyEnabled}
+      ordersRequired={store.loyaltyOrdersRequired}
+      type={store.loyaltyRewardType}
+      value={store.loyaltyRewardType === "PERCENT" ? String(store.loyaltyRewardValue) : centsToInput(store.loyaltyRewardValue)}
+      minOrder={centsToInput(store.loyaltyMinOrderCents)}
+      gift={store.loyaltyRewardGift ?? ""}
+      loyaltyOnly={loyaltyOnly}
+    />
+  );
+
+  // Só o cartão fidelidade: sem cupons (não há pedidos online).
+  if (loyaltyOnly)
+    return (
+      <div className="mx-auto max-w-xl space-y-6">
+        <h1 className="text-xl font-semibold">Cartão e prêmio</h1>
+        {loyaltyForm}
+        <p className="text-sm text-stone-600">
+          O logo, o nome e a cor do cartão vêm de <a href="/painel/loja" className="font-medium text-brand-700 underline">Minha loja</a>. O QR para o balcão está em <a href="/painel/fidelidade" className="font-medium text-brand-700 underline">Dar selo</a>.
+        </p>
+      </div>
+    );
 
   return (
     <div className="space-y-6">
@@ -30,6 +54,7 @@ export default async function PromotionsPage() {
             type={store.loyaltyRewardType}
             value={store.loyaltyRewardType === "PERCENT" ? String(store.loyaltyRewardValue) : centsToInput(store.loyaltyRewardValue)}
             minOrder={centsToInput(store.loyaltyMinOrderCents)}
+            gift={store.loyaltyRewardGift ?? ""}
           />
           {rewards._count > 0 && (
             <p className="text-sm text-stone-600">

@@ -65,3 +65,28 @@ export function loyaltyStatus(ordersRequired: number, qualifyingOrders: number, 
   if (remaining >= required) return { stamps: required, ordersRequired: required, rewardAvailable: true };
   return { stamps: remaining, ordersRequired: required, rewardAvailable: false };
 }
+
+/** Prêmio do cartão: desconto (% ou R$) ou um produto grátis (gift preenchido vale no lugar do desconto). */
+export type LoyaltyReward = Discount & { gift?: string | null };
+
+export function rewardFromStore(s: { loyaltyRewardType: "PERCENT" | "FIXED"; loyaltyRewardValue: number; loyaltyRewardGift?: string | null }): LoyaltyReward {
+  const gift = s.loyaltyRewardGift?.trim();
+  return { type: s.loyaltyRewardType, value: s.loyaltyRewardValue, gift: gift || null };
+}
+
+/** "1 cookie com sorvete" ou "10% de desconto". */
+export function describeReward(r: LoyaltyReward): string {
+  return r.gift ? r.gift : describeDiscount(r);
+}
+
+/** Desconto do prêmio no pedido online. Produto grátis não desconta nada: vai como observação para a loja. */
+export function rewardDiscountCents(subtotalCents: number, r: LoyaltyReward): number {
+  return r.gift ? 0 : discountCents(subtotalCents, r);
+}
+
+/** Observação do pedido quando o cliente usa um prêmio em produto. */
+export function rewardNote(r: LoyaltyReward, notes: string | null | undefined): string | null {
+  if (!r.gift) return notes || null;
+  const line = `🎁 Prêmio da fidelidade: ${r.gift}`;
+  return notes ? `${line}\n${notes}` : line;
+}

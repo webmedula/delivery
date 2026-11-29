@@ -1,4 +1,5 @@
 import "server-only";
+import { planAllowedFor } from "./plans";
 import { db } from "./db";
 import * as asaas from "./asaas";
 import { normalizeCpfCnpj } from "./cpf-cnpj";
@@ -23,7 +24,7 @@ export async function subscribeStore(storeId: string, planCode: string, cpfCnpjI
     include: { users: { where: { role: "OWNER" }, take: 1 }, _count: { select: { products: true } } },
   });
   const plan = await db.plan.findFirst({ where: { code: planCode, active: true } });
-  if (!store || !plan) return { ok: false, error: "Plano não encontrado." };
+  if (!store || !plan || !planAllowedFor(store.businessType, plan.code)) return { ok: false, error: "Plano não encontrado." };
 
   const cpfCnpj = normalizeCpfCnpj(cpfCnpjInput || store.cpfCnpj || "");
   if (!cpfCnpj) return { ok: false, error: "Informe um CPF ou CNPJ válido." };

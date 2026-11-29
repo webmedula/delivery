@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { canTakeOrders } from "@/lib/subscription";
 import { BookingFlow } from "@/components/BookingFlow";
 import { getLoyaltyStatus, getSessionCustomer } from "@/lib/customers";
-import { describeDiscount } from "@/lib/discounts";
+import { describeReward, rewardFromStore } from "@/lib/discounts";
 import { formatPhone } from "@/lib/phone";
 import { onlineMethods } from "@/lib/payments";
 import { CANCEL_OPTIONS, MIN_NOTICE_OPTIONS, describeWorkHours, formatAppointment } from "@/lib/booking";
@@ -40,7 +40,7 @@ export async function renderBooking(store: FullStore) {
         }),
       ])
     : [null, []];
-  const reward = { type: store.loyaltyRewardType, value: store.loyaltyRewardValue };
+  const reward = rewardFromStore(store);
   const sections = [
     ...store.categories.map((c) => ({ id: c.id, name: c.name, products: store.products.filter((p) => p.categoryId === c.id) })),
     { id: "outros", name: "Outros", products: store.products.filter((p) => !p.categoryId) },
@@ -60,7 +60,7 @@ export async function renderBooking(store: FullStore) {
         accepting: store.isOpen && canTakeOrders(store),
         demo: store.isDemo,
         pixKey: !!store.pixKey,
-        loyalty: store.loyaltyEnabled ? `a cada ${store.loyaltyOrdersRequired} atendimentos, ganhe ${describeDiscount(reward)}` : null,
+        loyalty: store.loyaltyEnabled ? `a cada ${store.loyaltyOrdersRequired} atendimentos, ganhe ${describeReward(reward)}` : null,
         reward: store.loyaltyEnabled ? reward : null,
         online: onlineMethods(store),
         depositPercent: store.depositPercent,

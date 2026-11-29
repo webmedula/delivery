@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { orderStatusLabelsFor } from "@/lib/order-status";
-import { describeDiscount } from "@/lib/discounts";
 import { formatAppointment } from "@/lib/booking";
 import { getLoyaltyStatus, getSessionCustomer } from "@/lib/customers";
+import { LoyaltyCardPanel } from "@/lib/loyalty-page";
 import { customerLogout, deleteCustomerAddress } from "../actions";
 import { CustomerLoginForm, CustomerPinForm, CustomerProfileForm, ReorderButton } from "@/components/CustomerAccount";
 
@@ -20,6 +20,8 @@ export default async function AccountPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const store = await db.store.findUnique({ where: { slug } });
   if (!store) notFound();
+  // Loja só de cartão fidelidade: o cartão (e o login nele) fica na própria página da loja.
+  if (store.businessType === "LOYALTY") redirect(`/loja/${slug}`);
   const customer = await getSessionCustomer(store.id);
 
   const booking = store.businessType === "BOOKING";
@@ -75,27 +77,14 @@ export default async function AccountPage({ params }: { params: Promise<{ slug: 
       </div>
 
       {loyalty && (
-        <section className="card space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Cartão fidelidade</h2>
-            <span className="text-sm text-stone-500">{loyalty.stamps} de {loyalty.ordersRequired}</span>
-          </div>
-          <div className="flex flex-wrap gap-2" aria-label={`${loyalty.stamps} de ${loyalty.ordersRequired} selos`}>
-            {Array.from({ length: loyalty.ordersRequired }, (_, i) => (
-              <span
-                key={i}
-                className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-lg ${i < loyalty.stamps ? "border-brand-600 bg-brand-600 text-white" : "border-dashed border-stone-300 text-stone-300"}`}
-              >
-                ★
-              </span>
-            ))}
-          </div>
-          <p className="text-sm text-stone-700">
+        <div className="space-y-2">
+          <LoyaltyCardPanel store={store} customer={customer} status={loyalty} />
+          <p className="px-1 text-sm text-stone-600">
             {loyalty.rewardAvailable
-              ? <>Parabéns! Você ganhou <strong>{describeDiscount({ type: store.loyaltyRewardType, value: store.loyaltyRewardValue })}</strong>. {booking ? "É só marcar no próximo agendamento." : "É só marcar na sacola do próximo pedido."}</>
-              : <>A cada {loyalty.ordersRequired} {booking ? "atendimentos" : "pedidos concluídos"}{store.loyaltyMinOrderCents > 0 ? ` (a partir de ${formatBRL(store.loyaltyMinOrderCents)})` : ""}, você ganha {describeDiscount({ type: store.loyaltyRewardType, value: store.loyaltyRewardValue })}.</>}
+              ? <>{booking ? "Pode usar o prêmio no próximo agendamento" : "Pode usar o prêmio na sacola do próximo pedido"} ou mostrar o cartão no caixa.</>
+              : <>Cada {booking ? "atendimento" : "pedido concluído"}{store.loyaltyMinOrderCents > 0 ? ` a partir de ${formatBRL(store.loyaltyMinOrderCents)}` : ""} vale um selo. Comprando na loja, mostre o QR no caixa.</>}
           </p>
-        </section>
+        </div>
       )}
 
       {booking ? (

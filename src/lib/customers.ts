@@ -52,21 +52,27 @@ export async function getSessionCustomer(storeId: string) {
 
 type LoyaltyStore = Pick<Store, "loyaltyEnabled" | "loyaltyOrdersRequired" | "loyaltyMinOrderCents">;
 
-/** Cartão de fidelidade do cliente: pedidos concluídos que atingem o mínimo valem selo. */
+/**
+ * Cartão de fidelidade do cliente: pedidos concluídos que atingem o mínimo valem selo,
+ * somados aos selos dados no balcão. Prêmios usam pedidos com recompensa + prêmios entregues no balcão.
+ */
 export async function getLoyaltyStatus(store: LoyaltyStore, customerId: string): Promise<LoyaltyStatus | null> {
   if (!store.loyaltyEnabled) return null;
-  const [qualifying, rewardsUsed] = await Promise.all([
+  const [qualifying, rewardsUsed, counter] = await Promise.all([
     db.order.count({ where: { customerId, status: "COMPLETED", subtotalCents: { gte: store.loyaltyMinOrderCents } } }),
     db.order.count({ where: { customerId, loyaltyReward: true, status: { not: "CANCELED" } } }),
+    db.loyaltyStamp.groupBy({ by: ["kind"], where: { customerId }, _sum: { count: true } }),
   ]);
-  return loyaltyStatus(store.loyaltyOrdersRequired, qualifying, rewardsUsed);
+  const counterStamps = counter.find((c) => c.kind === "STAMP")?._sum.count ?? 0;
+  const counterRewards = counter.find((c) => c.kind === "REWARD")?._sum.count ?? 0;
+  return loyaltyStatus(store.loyaltyOrdersRequired, qualifying + counterStamps, rewardsUsed + counterRewards);
 }
 
 /** Mesma contagem para vários clientes de uma vez (lista do painel). */
 export async function getLoyaltyStamps(store: LoyaltyStore & { id: string }, customerIds: string[]) {
   const result = new Map<string, LoyaltyStatus>();
   if (!store.loyaltyEnabled || customerIds.length === 0) return result;
-  const [qualifying, rewards] = await Promise.all([
+  const [qualifying, rewards, counter] = await Promise.all([
     db.order.groupBy({
       by: ["customerId"],
       where: { storeId: store.id, customerId: { in: customerIds }, status: "COMPLETED", subtotalCents: { gte: store.loyaltyMinOrderCents } },
@@ -77,9 +83,14 @@ export async function getLoyaltyStamps(store: LoyaltyStore & { id: string }, cus
       where: { storeId: store.id, customerId: { in: customerIds }, loyaltyReward: true, status: { not: "CANCELED" } },
       _count: true,
     }),
+    db.loyaltyStamp.groupBy({ by: ["customerId", "kind"], where: { storeId: store.id, customerId: { in: customerIds } }, _sum: { count: true } }),
   ]);
-  const used = new Map(rewards.map((r) => [r.customerId, r._count]));
-  for (const q of qualifying)
-    if (q.customerId) result.set(q.customerId, loyaltyStatus(store.loyaltyOrdersRequired, q._count, used.get(q.customerId) ?? 0));
+  const stamps = new Map<string, number>();
+  const used = new Map<string, number>();
+  const add = (m: Map<string, number>, id: string | null, n: number) => { if (id) m.set(id, (m.get(id) ?? 0) + n); };
+  for (const q of qualifying) add(stamps, q.customerId, q._count);
+  for (const r of rewards) add(used, r.customerId, r._count);
+  for (const c of counter) add(c.kind === "STAMP" ? stamps : used, c.customerId, c._sum.count ?? 0);
+  for (const [id, n] of stamps) result.set(id, loyaltyStatus(store.loyaltyOrdersRequired, n, used.get(id) ?? 0));
   return result;
 }

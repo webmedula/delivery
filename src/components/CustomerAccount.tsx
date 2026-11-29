@@ -5,15 +5,15 @@ import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { customerLogin, setCustomerPin, updateCustomerProfile } from "@/app/loja/[slug]/actions";
 
-export function CustomerLoginForm({ slug, storeWhatsapp }: { slug: string; storeWhatsapp: string | null }) {
+export function CustomerLoginForm({ slug, storeWhatsapp, title = "Já pediu aqui? Entre na sua conta" }: { slug: string; storeWhatsapp: string | null; title?: string }) {
   const [state, action, pending] = useActionState(customerLogin, undefined);
   const askCode = storeWhatsapp
-    ? `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent("Olá! Quero um código de acesso para entrar na minha conta do cardápio.")}`
+    ? `https://wa.me/${storeWhatsapp}?text=${encodeURIComponent("Olá! Quero um código de acesso para entrar na minha conta.")}`
     : null;
   return (
     <form onSubmit={keepOnSubmit(action)} className="card space-y-3">
       <input type="hidden" name="slug" value={slug} />
-      <h2 className="font-semibold">Já pediu aqui? Entre na sua conta</h2>
+      <h2 className="font-semibold">{title}</h2>
       <p className="text-sm text-stone-600">
         Use o <strong>PIN</strong> que você criou em &quot;Minha conta&quot; ou um <strong>código de acesso</strong> enviado pela loja no WhatsApp.
       </p>

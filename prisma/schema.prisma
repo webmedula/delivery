@@ -53,6 +53,13 @@ enum BusinessType {
   RETAIL // loja de roupas, calçados e acessórios
   PREORDER // encomendas: bolos, doces, salgados para festa, marmitas da semana (data marcada)
   BOOKING // barbearia e salão: agendamento de horários com profissional (src/lib/booking.ts)
+  LOYALTY // só o cartão fidelidade: cliente se cadastra pelo QR do balcão e a loja dá o selo a cada compra
+}
+
+// Movimento no cartão fidelidade feito pela loja no balcão (fora dos pedidos online).
+enum LoyaltyStampKind {
+  STAMP // selo(s) dado(s) numa compra no balcão
+  REWARD // prêmio entregue no balcão (gasta um cartão cheio)
 }
 
 enum PaymentMethod {
@@ -168,6 +175,9 @@ model Store {
   loyaltyRewardType     DiscountType @default(PERCENT)
   loyaltyRewardValue    Int          @default(10)
   loyaltyMinOrderCents  Int          @default(0) // subtotal mínimo para o pedido contar selo
+  // Prêmio em produto (ex.: "1 cookie com sorvete"). Preenchido, vale no lugar do desconto.
+  loyaltyRewardGift     String?
+  loyaltyStamps         LoyaltyStamp[]
 
   // Pagamento online: cada loja tem a própria subconta no Asaas, criada pela
   // plataforma. O dinheiro cai direto nela; a WebTenda não fica com nada.
@@ -582,6 +592,13 @@ model Customer {
   pinLockedUntil     DateTime?
   loginCodeHash      String? // código de acesso de uso único, enviado pela loja no WhatsApp
   loginCodeExpiresAt DateTime?
+  birthday           String? // aniversário "MM-DD" (sem o ano), para o aviso de parabéns
+  // Avisos do cartão fidelidade já mandados pela loja (para não repetir).
+  nearRewardNoticeAt DateTime? // "falta 1 selo"
+  birthdayNoticeYear Int? // ano do último "feliz aniversário"
+  // Carteira do Google: o cliente salvou o cartão (o WebTenda atualiza os selos lá).
+  googleWalletAt     DateTime?
+  loyaltyStamps      LoyaltyStamp[]
   addresses          CustomerAddress[]
   orders             Order[]
   campaignSends      CampaignRecipient[]
@@ -589,6 +606,23 @@ model Customer {
   updatedAt          DateTime            @updatedAt
 
   @@unique([storeId, phone])
+}
+
+// Selo ou prêmio lançado pela loja no balcão. Os pedidos online concluídos continuam
+// valendo selo por conta própria; o cartão soma os dois (src/lib/customers.ts).
+model LoyaltyStamp {
+  id         String           @id @default(cuid())
+  storeId    String
+  store      Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  kind       LoyaltyStampKind
+  count      Int              @default(1) // quantos selos (STAMP); prêmio é sempre 1
+  byName     String? // quem lançou (nome do usuário do painel)
+  createdAt  DateTime         @default(now())
+
+  @@index([customerId])
+  @@index([storeId, createdAt])
 }
 
 model CustomerAddress {

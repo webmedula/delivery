@@ -29,7 +29,7 @@ type StoreInfo = {
   /** Texto do programa de fidelidade, ex.: "A cada 10 pedidos, ganhe 10% de desconto". */
   loyalty: string | null;
   /** Desconto da recompensa de fidelidade, para calcular o total na sacola. */
-  reward: { type: "PERCENT" | "FIXED"; value: number } | null;
+  reward: { type: "PERCENT" | "FIXED"; value: number; gift?: string | null } | null;
   /** Formas de pagamento online (Asaas) ligadas pela loja. */
   online: { pix: boolean; card: boolean };
   /** Bairros atendidos (vazio = taxa única deliveryFeeCents). */
@@ -69,7 +69,7 @@ export type CustomerInfo = {
 };
 
 function rewardCents(subtotal: number, r: StoreInfo["reward"]) {
-  if (!r) return 0;
+  if (!r || r.gift) return 0; // prêmio em produto: vai como observação, não desconta
   return Math.min(subtotal, r.type === "PERCENT" ? Math.round((subtotal * r.value) / 100) : r.value);
 }
 
@@ -614,7 +614,7 @@ export function Storefront({ store, sections, customer, initialProductId, table 
             {customer?.loyalty?.rewardAvailable && store.reward && (
               <label className="flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 p-3 text-sm text-brand-700">
                 <input type="checkbox" checked={useReward} onChange={(e) => setUseReward(e.target.checked)} />
-                <span>★ Usar minha recompensa de fidelidade neste pedido</span>
+                <span>★ {store.reward.gift ? `Pegar meu prêmio neste pedido: ${store.reward.gift}` : "Usar minha recompensa de fidelidade neste pedido"}</span>
               </label>
             )}
             {!rewardActive && !table && (

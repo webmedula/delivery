@@ -27,6 +27,7 @@ export default async function OrdersPage() {
   const { storeId, store } = await requireStoreUser();
   // Barbearia/salão: a tela principal é a agenda.
   if (store.businessType === "BOOKING") redirect("/painel/agenda");
+  if (store.businessType === "LOYALTY") redirect("/painel/fidelidade");
   const startOfDay = brDayStart();
 
   const [open, today, awaiting, doneToday] = await Promise.all([

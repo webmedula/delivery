@@ -1,5 +1,6 @@
 "use server";
 
+import { LOYALTY_PLAN_CODE } from "@/lib/plans";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -19,7 +20,7 @@ const signupSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome."),
   email: z.string().trim().toLowerCase().email("E-mail inválido."),
   password: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres."),
-  businessType: z.enum(["FOOD", "RETAIL", "PREORDER", "BOOKING"]).default("FOOD"),
+  businessType: z.enum(["FOOD", "RETAIL", "PREORDER", "BOOKING", "LOYALTY"]).default("FOOD"),
 });
 
 /**
@@ -54,7 +55,7 @@ async function createOwnerWithStore(input: {
   email: string;
   passwordHash: string;
   googleId?: string;
-  businessType: "FOOD" | "RETAIL" | "PREORDER" | "BOOKING";
+  businessType: "FOOD" | "RETAIL" | "PREORDER" | "BOOKING" | "LOYALTY";
   withTables: boolean;
   partnerId: string | null;
 }): Promise<FormState | { userId: string }> {
@@ -64,7 +65,11 @@ async function createOwnerWithStore(input: {
 
   if (await db.user.findUnique({ where: { email } })) return { error: "Já existe uma conta com este e-mail." };
 
-  const plan = await db.plan.findFirst({ where: { active: true }, orderBy: { priceCents: "asc" } });
+  // Cartão fidelidade nasce no plano Fidelidade; as outras lojas, no plano completo mais barato.
+  const plan = await db.plan.findFirst({
+    where: { active: true, code: businessType === "LOYALTY" ? LOYALTY_PLAN_CODE : { not: LOYALTY_PLAN_CODE } },
+    orderBy: { priceCents: "asc" },
+  });
   if (!plan) return { error: "Nenhum plano configurado. Rode o seed do banco." };
 
   const user = await db.user.create({
@@ -159,7 +164,8 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash)))
     return { error: "E-mail ou senha incorretos." };
   await createSession(user.id);
-  redirect("/painel");
+  const back = String(formData.get("voltar") ?? "");
+  redirect(/^\/painel\/[\w/-]*$/.test(back) ? back : "/painel");
 }
 
 export async function logout() {

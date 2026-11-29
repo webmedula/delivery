@@ -24,8 +24,14 @@ export function PlanPicker({
               <h2 className="font-semibold">{p.name}</h2>
               <p className="text-2xl font-bold">{formatBRL(p.priceCents)}<span className="text-sm font-normal">/mês</span></p>
               <ul className="mt-2 text-sm text-stone-600">
-                <li>{p.maxProducts === 0 ? "Produtos ilimitados" : `Até ${p.maxProducts} produtos`}</li>
-                <li>{p.maxOrdersMonth === 0 ? "Pedidos ilimitados" : `Até ${p.maxOrdersMonth} pedidos/mês`}</li>
+                {p.code === "fidelidade" ? (
+                  <><li>Clientes e selos ilimitados</li><li>Cartão na Carteira do Google</li></>
+                ) : (
+                  <>
+                    <li>{p.maxProducts === 0 ? "Produtos ilimitados" : `Até ${p.maxProducts} produtos`}</li>
+                    <li>{p.maxOrdersMonth === 0 ? "Pedidos ilimitados" : `Até ${p.maxOrdersMonth} pedidos/mês`}</li>
+                  </>
+                )}
               </ul>
               <button name="planCode" value={p.code} className="btn mt-4 w-full" disabled={pending || !enabled || (current && hasSubscription)}>
                 {current && hasSubscription ? "Plano atual" : hasSubscription ? "Mudar para este" : "Assinar"}

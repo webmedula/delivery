@@ -4,13 +4,14 @@ import { db } from "@/lib/db";
 import { canTakeOrders } from "@/lib/subscription";
 import { Storefront } from "@/components/Storefront";
 import { getLoyaltyStatus, getSessionCustomer } from "@/lib/customers";
-import { describeDiscount } from "@/lib/discounts";
+import { describeReward, rewardFromStore } from "@/lib/discounts";
 import { formatPhone } from "@/lib/phone";
 import { onlineMethods } from "@/lib/payments";
 import { etaFor, formatMinutes } from "@/lib/delivery";
 import { modulesFor, termsFor } from "@/lib/niche";
 import { billSummary } from "@/lib/tables";
 import { renderBooking } from "@/lib/booking-page";
+import { renderLoyaltyCard } from "@/lib/loyalty-page";
 import { availableDays, brDateOf, depositText, minHoursText } from "@/lib/preorder";
 
 /** Dias e horários livres para encomenda (descontando os dias que já lotaram). */
@@ -76,6 +77,11 @@ export async function renderStore(slug: string, productId?: string, tableCode?: 
     if (productId || tableCode) notFound();
     return renderBooking(store);
   }
+  // Só o cartão fidelidade: cadastro rápido e o cartão do cliente, sem cardápio.
+  if (store.businessType === "LOYALTY") {
+    if (productId || tableCode) notFound();
+    return renderLoyaltyCard(store);
+  }
   const atTable = tableCode ? await getTableWithBill(store.id, tableCode) : null;
   if (tableCode && !atTable) notFound();
   if (atTable && !atTable.table.active) {
@@ -91,7 +97,7 @@ export async function renderStore(slug: string, productId?: string, tableCode?: 
   const terms = termsFor(store.businessType);
 
   const accepting = store.isOpen && canTakeOrders(store);
-  const reward = { type: store.loyaltyRewardType, value: store.loyaltyRewardValue };
+  const reward = rewardFromStore(store);
   const customer = await getSessionCustomer(store.id);
   const [addresses, loyalty] = customer
     ? await Promise.all([
@@ -117,7 +123,7 @@ export async function renderStore(slug: string, productId?: string, tableCode?: 
         acceptsDelivery: store.acceptsDelivery,
         acceptsPickup: store.acceptsPickup,
         accepting,
-        loyalty: store.loyaltyEnabled ? `a cada ${store.loyaltyOrdersRequired} pedidos, ganhe ${describeDiscount(reward)}` : null,
+        loyalty: store.loyaltyEnabled ? `a cada ${store.loyaltyOrdersRequired} pedidos, ganhe ${describeReward(reward)}` : null,
         reward: store.loyaltyEnabled ? reward : null,
         online: onlineMethods(store),
         zones: store.deliveryZones.map((z) => ({ id: z.id, name: z.name, feeCents: z.feeCents })),
