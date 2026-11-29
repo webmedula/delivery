@@ -17,6 +17,7 @@ const NOINDEX_PATHS = [
   "/imprimir/:path*",
   "/google-agenda/:path*",
   "/loja/:slug/conta/:path*",
+  "/loja/:slug/abrir",
   "/loja/:slug/pedido/:path*",
   "/loja/:slug/agendamento/:path*",
   "/loja/:slug/mesa/:path*",
