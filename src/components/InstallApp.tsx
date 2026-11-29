@@ -18,17 +18,17 @@ export function RegisterServiceWorker() {
   return null;
 }
 
-function isStandalone() {
+export function isStandalone() {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
-function isIOS() {
+export function isIOS() {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
 /** Navegadores dentro de outros apps (Instagram, Facebook...) não conseguem instalar no iPhone. */
-function isInAppBrowser() {
+export function isInAppBrowser() {
   return /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok|musical_ly|GSA\//.test(navigator.userAgent);
 }
 
@@ -111,53 +111,58 @@ export function InstallInvite({ slug, name, logoUrl, compact = false }: { slug: 
         </button>
       </div>
 
-      {steps && (
-        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/40" onClick={() => setSteps(false)}>
-          <div
-            role="dialog"
-            aria-label="Como instalar o app"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl bg-white px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl motion-safe:animate-[sacola_.25s_ease-out]"
-          >
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-stone-200" />
-            <div className="flex items-center gap-3">
-              <AppIcon name={name} logoUrl={logoUrl} />
-              <div>
-                <h2 className="text-lg font-bold leading-tight text-stone-900">Instale o app {name}</h2>
-                <p className="text-sm text-stone-500">Leva 10 segundos e não ocupa espaço.</p>
-              </div>
-            </div>
-            <ol className="mt-5 space-y-4 text-[15px] text-stone-700">
-              <li className="flex gap-3">
-                <Step n={1} />
-                <span>
-                  Toque no botão <strong>Compartilhar</strong> <IconShare /> do Safari.
-                  <span className="block text-sm text-stone-500">Se não aparecer, toque antes em <strong>•••</strong> ao lado do endereço.</span>
-                </span>
-              </li>
-              <li className="flex gap-3">
-                <Step n={2} />
-                <span>
-                  Escolha <strong>Adicionar à Tela de Início</strong> <IconAdd />
-                  <span className="block text-sm text-stone-500">Se não estiver na lista, role a lista para baixo.</span>
-                </span>
-              </li>
-              <li className="flex gap-3">
-                <Step n={3} />
-                <span>Toque em <strong>Adicionar</strong>. O ícone da loja aparece junto com os seus apps.</span>
-              </li>
-            </ol>
-            <button onClick={() => setSteps(false)} className="mt-6 w-full rounded-full bg-stone-900 py-3 text-[15px] font-semibold text-white">
-              Entendi
-            </button>
-          </div>
-        </div>
-      )}
+      {steps && <IosInstallSteps name={name} logoUrl={logoUrl} onClose={() => setSteps(false)} />}
     </>
   );
 }
 
-function AppIcon({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+/** Passo a passo do Safari para pôr o app na tela de início do iPhone (a Apple não deixa o site fazer sozinho). */
+export function IosInstallSteps({ name, logoUrl, onClose, what = "o app" }: { name: string; logoUrl: string | null; onClose: () => void; what?: string }) {
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/40" onClick={() => onClose()}>
+      <div
+        role="dialog"
+        aria-label="Como instalar o app"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-t-3xl bg-white px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl motion-safe:animate-[sacola_.25s_ease-out]"
+      >
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-stone-200" />
+        <div className="flex items-center gap-3">
+          <AppIcon name={name} logoUrl={logoUrl} />
+          <div>
+            <h2 className="text-lg font-bold leading-tight text-stone-900">Instale {what} {name}</h2>
+            <p className="text-sm text-stone-500">Leva 10 segundos e não ocupa espaço.</p>
+          </div>
+        </div>
+        <ol className="mt-5 space-y-4 text-[15px] text-stone-700">
+          <li className="flex gap-3">
+            <Step n={1} />
+            <span>
+              Toque no botão <strong>Compartilhar</strong> <IconShare /> do Safari.
+              <span className="block text-sm text-stone-500">Se não aparecer, toque antes em <strong>•••</strong> ao lado do endereço.</span>
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <Step n={2} />
+            <span>
+              Escolha <strong>Adicionar à Tela de Início</strong> <IconAdd />
+              <span className="block text-sm text-stone-500">Se não estiver na lista, role a lista para baixo.</span>
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <Step n={3} />
+            <span>Toque em <strong>Adicionar</strong>. O ícone da loja aparece junto com os seus apps.</span>
+          </li>
+        </ol>
+        <button onClick={() => onClose()} className="mt-6 w-full rounded-full bg-stone-900 py-3 text-[15px] font-semibold text-white">
+          Entendi
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function AppIcon({ name, logoUrl }: { name: string; logoUrl: string | null }) {
   return logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={logoUrl} alt="" className="h-11 w-11 flex-none rounded-xl bg-white object-cover shadow-sm ring-1 ring-stone-900/10" />

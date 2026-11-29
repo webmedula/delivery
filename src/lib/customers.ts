@@ -37,6 +37,27 @@ export async function clearCustomerSession(storeId: string) {
   (await cookies()).delete(cookieName(storeId));
 }
 
+/**
+ * Link que abre o cartão já logado. Vai no endereço do app instalado no iPhone,
+ * porque lá o app da tela de início não enxerga o login feito no Safari.
+ */
+export async function cardOpenToken(storeId: string, customerId: string) {
+  return new SignJWT({ sub: customerId, store: storeId, kind: "card-open" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .sign(secret());
+}
+
+/** Id do cliente do link do cartão, ou null se o link não for desta loja. */
+export async function verifyCardOpenToken(storeId: string, token: string) {
+  try {
+    const { payload } = await jwtVerify(token, secret());
+    return payload.kind === "card-open" && payload.store === storeId && payload.sub ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Cliente logado neste aparelho para esta loja, ou null. */
 export async function getSessionCustomer(storeId: string) {
   const token = (await cookies()).get(cookieName(storeId))?.value;

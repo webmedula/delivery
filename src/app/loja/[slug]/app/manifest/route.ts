@@ -3,20 +3,23 @@ import { storeColor } from "@/lib/app-icon";
 
 // "Ficha" do app da loja: é o que o celular lê para instalar o cardápio na tela inicial
 // com o nome, o ícone e a cor da própria loja, abrindo direto no cardápio dela.
-export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const store = await db.store.findUnique({ where: { slug }, select: { name: true, description: true, themeColor: true, updatedAt: true } });
+  const store = await db.store.findUnique({ where: { slug }, select: { name: true, description: true, themeColor: true, updatedAt: true, businessType: true } });
   if (!store) return new Response("Loja não encontrada", { status: 404 });
 
   const base = `/loja/${slug}`;
+  // Cartão fidelidade no iPhone: o app abre já logado no cartão do cliente (ver /abrir).
+  const token = new URL(req.url).searchParams.get("t");
+  const start = token && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) ? `${base}/abrir?t=${token}` : `${base}?origem=app`;
   const v = store.updatedAt.getTime().toString(36); // troca o endereço do ícone quando a loja muda o logo
   const manifest = {
     id: base,
     name: store.name,
     short_name: store.name.length > 14 ? store.name.split(/\s+/).slice(0, 2).join(" ").slice(0, 14) : store.name,
-    description: store.description ?? `Cardápio e pedidos da ${store.name}`,
+    description: store.description ?? (store.businessType === "LOYALTY" ? `Cartão fidelidade da ${store.name}` : `Cardápio e pedidos da ${store.name}`),
     lang: "pt-BR",
-    start_url: `${base}?origem=app`,
+    start_url: start,
     scope: base,
     display: "standalone",
     orientation: "portrait",
@@ -29,6 +32,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     ],
   };
   return new Response(JSON.stringify(manifest), {
-    headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=300" },
+    headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": token ? "private, no-store" : "public, max-age=300" },
   });
 }

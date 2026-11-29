@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSessionCustomer } from "@/lib/customers";
 import { absoluteImageUrl } from "@/lib/image-url";
 import { siteUrl } from "@/lib/store-url";
 import { getStore, renderStore } from "@/lib/storefront-page";
@@ -22,6 +24,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
-  return renderStore((await params).slug);
+export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ abrir?: string }> }) {
+  const [{ slug }, { abrir }] = await Promise.all([params, searchParams]);
+  // App do cartão salvo na tela de início do iPhone: entra sozinho no cartão do cliente (ver /abrir).
+  if (abrir) {
+    const store = await getStore(slug);
+    if (store && !(await getSessionCustomer(store.id))) redirect(`/loja/${slug}/abrir?t=${encodeURIComponent(abrir)}`);
+  }
+  return renderStore(slug);
 }
