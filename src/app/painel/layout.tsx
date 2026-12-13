@@ -5,6 +5,7 @@ import { leaveSupport } from "@/app/admin/actions";
 import { canTakeOrders, trialDaysLeft } from "@/lib/subscription";
 import { logout } from "@/app/(auth)/actions";
 import { modulesFor, termsFor } from "@/lib/niche";
+import { TRIAL_URGENT_DAYS } from "@/lib/onboarding";
 
 type NavItem = { href: string; label: string };
 
@@ -104,15 +105,23 @@ export default async function PainelLayout({ children }: { children: React.React
         </div>
       ) : !active ? (
         <div className="bg-red-600 px-4 py-2 text-center text-sm text-white">
-          Sua loja está bloqueada para novos pedidos. <Link href="/painel/assinatura" className="underline">Regularize a assinatura</Link>.
+          {store.subscriptionStatus === "TRIALING" ? "Seu teste grátis acabou e o cardápio parou de receber pedidos." : "Sua loja está bloqueada para novos pedidos."}{" "}
+          <Link href="/painel/assinatura" className="font-semibold underline">
+            {store.subscriptionStatus === "TRIALING" ? "Escolha um plano para voltar a vender" : "Regularize a assinatura"}
+          </Link>.
         </div>
       ) : store.whatsappCheckout && !store.whatsapp ? (
         <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
           Cadastre o WhatsApp da loja em <Link href="/painel/loja" className="font-medium underline">Minha loja</Link> para seus clientes fecharem os pedidos por lá.
         </div>
-      ) : days > 0 ? (
-        <div className="bg-brand-50 px-4 py-2 text-center text-sm text-brand-700">
-          Faltam {days} dia(s) do seu período de teste.
+      ) : days > 0 && !store.billingSubscriptionId ? (
+        <div className={`px-4 py-2 text-center text-sm ${days <= TRIAL_URGENT_DAYS ? "bg-amber-100 text-amber-900" : "bg-brand-50 text-brand-700"}`}>
+          {days === 1 ? "Último dia do seu teste grátis." : `Faltam ${days} dias do seu teste grátis.`}{" "}
+          {days <= TRIAL_URGENT_DAYS ? "Para não parar de receber pedidos, " : ""}
+          <Link href="/painel/assinatura" className="font-medium underline">
+            {days <= TRIAL_URGENT_DAYS ? "escolha seu plano agora" : "Ver planos"}
+          </Link>
+          {days <= TRIAL_URGENT_DAYS ? ". Você só paga quando o teste acabar." : ""}
         </div>
       ) : null}
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>

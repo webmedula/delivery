@@ -27,6 +27,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           { name: "storeName", label: "Nome da loja" },
           { name: "name", label: "Seu nome", autoComplete: "name" },
           { name: "email", label: "E-mail", type: "email", autoComplete: "email" },
+          { name: "whatsapp", label: "WhatsApp da loja (com DDD)", type: "tel", autoComplete: "tel" },
           { name: "password", label: "Senha (mín. 8 caracteres)", type: "password", autoComplete: "new-password" },
         ]}
         after={<PartnerCodeField code={partnerCode} />}

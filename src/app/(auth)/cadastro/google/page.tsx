@@ -25,6 +25,7 @@ export default async function GoogleSignupPage() {
         fields={[
           { name: "storeName", label: "Nome da loja" },
           { name: "name", label: "Seu nome", autoComplete: "name", defaultValue: pending.name },
+          { name: "whatsapp", label: "WhatsApp da loja (com DDD)", type: "tel", autoComplete: "tel" },
         ]}
         after={<PartnerCodeField code={pending.parceiro} />}
       >

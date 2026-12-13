@@ -18,6 +18,9 @@ import { courierUrl, storeUrl } from "@/lib/store-url";
 import { CourierPicker } from "@/components/CourierPicker";
 import { balanceDue, brDateOf, depositPaid, formatSchedule } from "@/lib/preorder";
 import { toggleDepositPaid } from "./encomendas/actions";
+import { onboardingSteps } from "@/lib/onboarding";
+import { OnboardingCard } from "@/components/OnboardingCard";
+import { termsFor } from "@/lib/niche";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +75,15 @@ export default async function OrdersPage() {
     ),
   );
   const menuUrl = await storeUrl(store.slug);
+  // Primeiros passos: só aparece enquanto a loja não está pronta (e nunca nas lojas demo).
+  const steps = store.isDemo
+    ? []
+    : onboardingSteps({
+        ...store,
+        products: await db.product.count({ where: { storeId } }),
+        activeZones: await db.deliveryZone.count({ where: { storeId, active: true } }),
+        orders: await db.order.count({ where: { storeId } }),
+      });
   // Entregadores ativos, mais quem já está em algum pedido aberto (mesmo pausado).
   const couriers = await db.courier.findMany({
     where: { storeId, OR: [{ active: true }, { id: { in: open.map((o) => o.courierId).filter((id): id is string => !!id) } }] },
@@ -87,6 +99,7 @@ export default async function OrdersPage() {
   return (
     <div className="space-y-6">
       <AutoRefresh seconds={10} />
+      {steps.length > 0 && <OnboardingCard steps={steps} menuUrl={menuUrl} storeName={store.name} catalogLower={termsFor(store.businessType).catalogLower} />}
       <div className="grid gap-4 grid-cols-2 sm:grid-cols-4">
         <div className="card"><p className="text-sm text-stone-500">Pedidos hoje</p><p className="text-2xl font-bold">{today._count}</p></div>
         <div className="card"><p className="text-sm text-stone-500">Faturamento hoje</p><p className="text-2xl font-bold">{formatBRL(today._sum.totalCents ?? 0)}</p></div>
