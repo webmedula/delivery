@@ -10,6 +10,7 @@ import type { NextConfig } from "next";
 const NOINDEX_PATHS = [
   "/", // apresentação do sistema; a página de vendas oficial é webtenda.com.br
   "/entrar",
+  "/esqueci-senha",
   "/cadastro/:path*",
   "/painel/:path*",
   "/selo/:path*",

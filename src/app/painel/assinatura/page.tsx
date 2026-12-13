@@ -38,6 +38,13 @@ export default async function SubscriptionPage() {
         {invoiceUrl && <a href={invoiceUrl} target="_blank" className="btn mt-3">Pagar fatura em aberto</a>}
         {store.billingSubscriptionId && <div className="pt-3"><CancelButton /></div>}
       </div>
+      {days > 0 && store.trialEndsAt && (
+        <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
+          {store.billingSubscriptionId
+            ? `Assinatura feita. A primeira cobrança vence em ${dateFmt.format(store.trialEndsAt)}, quando o teste grátis acaba.`
+            : `Assinando agora você não perde nenhum dia grátis: a primeira cobrança só vence em ${dateFmt.format(store.trialEndsAt)}, quando o teste acaba. E a loja não para de receber pedidos.`}
+        </p>
+      )}
       {!enabled && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
           A cobrança ainda não foi configurada neste servidor (falta ASAAS_API_KEY).

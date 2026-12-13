@@ -12,6 +12,7 @@ import { TABLE_SIGNUP, tableSignupDefaults } from "@/lib/tables";
 import { randomBytes } from "node:crypto";
 import { clearPendingGoogleSignup, readPendingGoogleSignup } from "@/lib/google-auth";
 import { normalizePartnerCode } from "@/lib/partner";
+import { isValidPhone, normalizePhone } from "@/lib/phone";
 
 export type FormState = { error?: string } | undefined;
 
@@ -20,6 +21,11 @@ const signupSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome."),
   email: z.string().trim().toLowerCase().email("E-mail inválido."),
   password: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres."),
+  // WhatsApp da loja: os clientes falam com a loja por ele e a WebTenda consegue ajudar no teste grátis.
+  whatsapp: z
+    .string()
+    .transform(normalizePhone)
+    .refine(isValidPhone, "Informe o WhatsApp com DDD, por exemplo (62) 98888-7777."),
   businessType: z.enum(["FOOD", "RETAIL", "PREORDER", "BOOKING", "LOYALTY"]).default("FOOD"),
 });
 
@@ -54,12 +60,13 @@ async function createOwnerWithStore(input: {
   name: string;
   email: string;
   passwordHash: string;
+  whatsapp: string;
   googleId?: string;
   businessType: "FOOD" | "RETAIL" | "PREORDER" | "BOOKING" | "LOYALTY";
   withTables: boolean;
   partnerId: string | null;
 }): Promise<FormState | { userId: string }> {
-  const { storeName, name, email, passwordHash, googleId, businessType, withTables, partnerId } = input;
+  const { storeName, name, email, passwordHash, whatsapp, googleId, businessType, withTables, partnerId } = input;
   const defaults = withTables ? { ...signupDefaultsFor(businessType), ...tableSignupDefaults() } : signupDefaultsFor(businessType);
   const tables = "tables" in defaults ? defaults.tables : [];
 
@@ -87,6 +94,7 @@ async function createOwnerWithStore(input: {
           subscriptionStatus: "TRIALING",
           trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
           partnerId,
+          whatsapp: `55${whatsapp}`,
           // Cada tipo de negócio já nasce configurado (ex.: loja de roupa com retirada e WhatsApp).
           ...defaults.store,
           categories: { create: defaults.categories.map((c, i) => ({ name: c, position: i })) },

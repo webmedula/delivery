@@ -26,7 +26,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {/* Volta para a tela que pediu login (ex.: QR do cartão fidelidade lido no celular da loja). */}
         {voltar?.startsWith("/painel/") && <input type="hidden" name="voltar" value={voltar} />}
       </AuthForm>
-      <p className="mt-4 text-center text-sm text-stone-600">
+      <p className="mt-3 text-center text-sm">
+        <Link href="/esqueci-senha" className="text-stone-600 underline">Esqueci minha senha</Link>
+      </p>
+      <p className="mt-2 text-center text-sm text-stone-600">
         Ainda não tem loja? <Link href="/cadastro" className="font-medium text-brand-700">Criar grátis</Link>
       </p>
     </>
