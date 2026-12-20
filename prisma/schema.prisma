@@ -164,6 +164,13 @@ model Store {
   // pagamento online e fica fora dos números da administração.
   isDemo Boolean @default(false)
 
+  // Amostra pronta (prospecção): o administrador monta o cardápio de um lojista que ainda não é
+  // cliente e manda o link. Enquanto sampleToken existe, a loja não tem dono; o lojista assume pelo
+  // link /ativar/<sampleToken> e ganha o teste grátis a partir dali. Ver src/lib/sample.ts.
+  sampleToken     String?   @unique
+  sampleContact   String? // observação de quem montou (ex.: "Instagram @brasaburger, falei com a Ana")
+  sampleClaimedAt DateTime? // quando o lojista assumiu a amostra
+
   // Parceiro (revendedor) que indicou a loja: vem do código ou link usado no cadastro,
   // ou é marcado pelo administrador. Serve para calcular a comissão (paga por fora).
   partnerId String?

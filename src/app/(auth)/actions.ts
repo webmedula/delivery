@@ -181,3 +181,43 @@ export async function logout() {
   await endSupportSession();
   redirect("/entrar");
 }
+
+const claimSchema = z.object({
+  token: z.string().min(10),
+  name: z.string().trim().min(2, "Informe seu nome."),
+  email: z.string().trim().toLowerCase().email("E-mail inválido."),
+  password: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres."),
+});
+
+/**
+ * Lojista assume a amostra pronta que a WebTenda montou para ele (link /ativar/<token>).
+ * A loja ganha dono, deixa de ser amostra e o teste grátis começa agora.
+ */
+export async function claimSample(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = claimSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { token, name, email, password } = parsed.data;
+  if (await db.user.findUnique({ where: { email } })) return { error: "Já existe uma conta com este e-mail. Use outro e-mail ou fale com a gente no WhatsApp." };
+  const passwordHash = await hashPassword(password);
+
+  const userId = await db.$transaction(async (tx) => {
+    // updateMany com o token no filtro: se duas pessoas ativarem ao mesmo tempo, só uma leva a loja.
+    const store = await tx.store.findUnique({ where: { sampleToken: token }, select: { id: true } });
+    if (!store) return null;
+    const { count } = await tx.store.updateMany({
+      where: { id: store.id, sampleToken: token },
+      data: {
+        sampleToken: null,
+        sampleClaimedAt: new Date(),
+        subscriptionStatus: "TRIALING",
+        trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+      },
+    });
+    if (!count) return null;
+    const user = await tx.user.create({ data: { name, email, passwordHash, role: "OWNER", storeId: store.id } });
+    return user.id;
+  });
+  if (!userId) return { error: "Esta amostra já foi ativada. Se foi você, entre com seu e-mail e senha." };
+  await createSession(userId);
+  redirect("/painel");
+}

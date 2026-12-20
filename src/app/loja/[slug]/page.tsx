@@ -19,8 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description: store.description ?? undefined,
     openGraph: { title, description: store.description ?? undefined, images: image ? [image] : undefined },
     alternates: { canonical: `${base}/loja/${store.slug}` },
-    // Lojas demo são só para mostrar o sistema: fora do Google.
-    robots: store.isDemo ? { index: false, follow: false } : undefined,
+    // Lojas demo e amostras prontas (ainda sem dono) ficam fora do Google.
+    robots: store.isDemo || store.sampleToken ? { index: false, follow: false } : undefined,
   };
 }
 
