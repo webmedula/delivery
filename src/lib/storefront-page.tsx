@@ -132,6 +132,7 @@ export async function renderStore(slug: string, productId?: string, tableCode?: 
           pickup: (() => { const e = etaFor(store, "PICKUP"); return e && formatMinutes(e); })(),
         },
         demo: store.isDemo,
+        sample: store.sampleToken ? { claimUrl: `/ativar/${store.sampleToken}` } : null,
         grid: modules.gridCatalog,
         whatsappCheckout: store.whatsappCheckout && !!store.whatsapp,
         shipping:

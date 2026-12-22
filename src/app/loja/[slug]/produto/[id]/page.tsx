@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     openGraph: { title, description, images: image ? [image] : undefined },
     alternates: { canonical: `${base}/loja/${store.slug}/produto/${product.id}` },
-    robots: store.isDemo ? { index: false, follow: false } : undefined,
+    robots: store.isDemo || store.sampleToken ? { index: false, follow: false } : undefined,
   };
 }
 

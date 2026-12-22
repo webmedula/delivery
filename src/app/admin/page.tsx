@@ -37,21 +37,21 @@ export default async function AdminHome() {
 
   const [stores, newStores, weekOrders, recent] = await Promise.all([
     // Lojas demo ficam fora dos números (ver prisma/demo.ts).
-    db.store.findMany({ where: { isDemo: false }, include: { plan: true } }),
-    db.store.count({ where: { createdAt: { gte: weekAgo }, isDemo: false } }),
+    db.store.findMany({ where: { isDemo: false, sampleToken: null }, include: { plan: true } }),
+    db.store.count({ where: { createdAt: { gte: weekAgo }, isDemo: false, sampleToken: null } }),
     db.order.aggregate({
-      where: { createdAt: { gte: weekAgo }, status: { not: "CANCELED" }, store: { isDemo: false } },
+      where: { createdAt: { gte: weekAgo }, status: { not: "CANCELED" }, store: { isDemo: false, sampleToken: null } },
       _count: true,
       _sum: { totalCents: true },
     }),
-    db.store.findMany({ where: { isDemo: false }, orderBy: { createdAt: "desc" }, take: 8, include: { plan: true } }),
+    db.store.findMany({ where: { isDemo: false, sampleToken: null }, orderBy: { createdAt: "desc" }, take: 8, include: { plan: true } }),
   ]);
   const demos = await db.store.findMany({ where: { isDemo: true }, include: { users: { take: 1 } }, orderBy: { name: "asc" } });
   const summary = summarizeStores(stores);
 
   // Funil do teste grátis: até onde cada loja chegou, e quem está no teste (ou venceu há pouco) para chamar no WhatsApp.
   const funnelStores = await db.store.findMany({
-    where: { isDemo: false },
+    where: { isDemo: false, sampleToken: null },
     include: { users: { where: { role: "OWNER" }, take: 1 }, _count: { select: { products: true, orders: true } } },
     orderBy: { trialEndsAt: "asc" },
   });

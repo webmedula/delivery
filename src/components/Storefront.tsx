@@ -38,6 +38,8 @@ type StoreInfo = {
   eta: { delivery: string | null; pickup: string | null };
   /** Loja de demonstração da WebTenda: mostra um aviso no topo. */
   demo?: boolean;
+  /** Amostra pronta montada pela WebTenda para o lojista (ainda sem dono): aviso com o link de ativação. */
+  sample?: { claimUrl: string } | null;
   /** Vitrine em grade com fotos grandes (loja de roupas) em vez da lista do cardápio. */
   grid?: boolean;
   /** A loja fecha pedidos pelo WhatsApp (pagamento combinado na conversa). */
@@ -262,6 +264,13 @@ export function Storefront({ store, sections, customer, initialProductId, table 
         <div className="bg-stone-900 px-4 py-2 text-center text-[13px] leading-snug text-stone-200">
           Loja de demonstração da WebTenda: pode testar à vontade, nenhum pedido é entregue.{" "}
           <a href="https://webtenda.com.br" className="whitespace-nowrap font-semibold text-white underline decoration-white/40 underline-offset-2 hover:decoration-white">Quero uma loja assim →</a>
+        </div>
+      )}
+
+      {store.sample && (
+        <div className="bg-brand-700 px-4 py-2.5 text-center text-[13px] leading-snug text-white">
+          Amostra montada pela WebTenda para {store.name}. Faça um pedido de teste à vontade.{" "}
+          <a href={store.sample.claimUrl} className="whitespace-nowrap font-semibold underline decoration-white/50 underline-offset-2 hover:decoration-white">É o dono? Ative grátis →</a>
         </div>
       )}
 

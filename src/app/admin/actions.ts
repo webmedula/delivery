@@ -12,6 +12,10 @@ import { removeDemoStores, setupDemoStores } from "../../../prisma/demo";
 import { z } from "zod";
 import { normalizePartnerCode, suggestPartnerCode } from "@/lib/partner";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
+import { LOYALTY_PLAN_CODE } from "@/lib/plans";
+import { RESERVED_SLUGS, slugify } from "@/lib/slug";
+import { signupDefaultsFor } from "@/lib/niche";
+import { SAMPLE_DAYS, parseMenu } from "@/lib/sample";
 
 export type AdminState = { error?: string; ok?: string } | undefined;
 
@@ -218,4 +222,83 @@ export async function setStorePartner(_: AdminState, formData: FormData): Promis
   refresh(storeId);
   revalidatePath("/admin/parceiros", "layout");
   return { ok: partner ? `Loja ligada a ${partner.name}.` : "A loja ficou sem parceiro." };
+}
+
+// --- Amostra pronta (prospecção): loja montada para um lojista que ainda não é cliente. Ver src/lib/sample.ts ---
+
+const sampleSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da loja.").max(80),
+  businessType: z.enum(["FOOD", "PREORDER", "RETAIL"]).default("FOOD"),
+  whatsapp: z
+    .string()
+    .transform(normalizePhone)
+    .refine(isValidPhone, "Informe o WhatsApp da loja com DDD, por exemplo (62) 98888-7777."),
+  description: z.string().trim().max(300).optional(),
+  address: z.string().trim().max(200).optional(),
+  themeColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional().or(z.literal("")),
+  logoUrl: z.string().trim().url("Link do logo inválido.").optional().or(z.literal("")),
+  contact: z.string().trim().max(200).optional(),
+  menu: z.string().max(30000),
+});
+
+export async function createSample(_: AdminState, formData: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const parsed = sampleSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { name, businessType, whatsapp, description, address, themeColor, logoUrl, contact, menu } = parsed.data;
+
+  const categories = parseMenu(menu);
+  const total = categories.reduce((n, c) => n + c.items.length, 0);
+  if (total === 0) return { error: "Não achei nenhum produto com preço no cardápio. Use uma linha por produto, com o preço no fim (ex.: X-Burger - R$ 25,90)." };
+  if (total > 300) return { error: "Cardápio com mais de 300 produtos: divida e cadastre o resto pelo painel da loja." };
+
+  const plan = await db.plan.findFirst({ where: { active: true, code: { not: LOYALTY_PLAN_CODE } }, orderBy: { priceCents: "asc" } });
+  if (!plan) return { error: "Nenhum plano configurado. Rode o seed do banco." };
+
+  const base = slugify(name) || "loja";
+  let slug = RESERVED_SLUGS.has(base) ? `${base}-loja` : base;
+  for (let i = 2; await db.store.findUnique({ where: { slug } }); i++) slug = `${base}-${i}`;
+
+  const defaults = signupDefaultsFor(businessType);
+  const store = await db.store.create({
+    data: {
+      ...defaults.store,
+      name,
+      slug,
+      description: description || null,
+      address: address || null,
+      themeColor: themeColor || null,
+      logoUrl: logoUrl || null,
+      whatsapp: `55${whatsapp}`,
+      // O pedido de teste abre o WhatsApp da própria loja: o lojista vê o pedido chegando no celular dele.
+      whatsappCheckout: true,
+      planId: plan.id,
+      subscriptionStatus: "TRIALING",
+      // Aceita pedidos de teste enquanto o lojista avalia; o teste grátis de verdade começa na ativação.
+      trialEndsAt: new Date(Date.now() + SAMPLE_DAYS * 24 * 60 * 60 * 1000),
+      sampleToken: randomBytes(12).toString("base64url"),
+      sampleContact: contact || null,
+    },
+  });
+  let position = 0;
+  for (const [i, c] of categories.entries()) {
+    const category = await db.category.create({ data: { storeId: store.id, name: c.name, position: i } });
+    await db.product.createMany({
+      data: c.items.map((item) => ({ storeId: store.id, categoryId: category.id, name: item.name, description: item.description, priceCents: item.priceCents, position: position++ })),
+    });
+  }
+  await log(admin.email, "Montou amostra pronta", store.id, `${categories.length} categorias, ${total} produtos`);
+  revalidatePath("/admin/amostras");
+  return { ok: `Amostra criada com ${total} produtos em ${categories.length} categorias. Ela já aparece na lista abaixo.` };
+}
+
+/** Apaga uma amostra que o lojista não ativou (amostra ativada é loja de cliente: não apaga por aqui). */
+export async function deleteSample(_: AdminState, formData: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = String(formData.get("storeId"));
+  const { count } = await db.store.deleteMany({ where: { id, sampleToken: { not: null }, users: { none: {} } } });
+  if (!count) return { error: "Essa amostra já foi ativada ou não existe mais." };
+  await log(admin.email, "Apagou amostra pronta", null, id);
+  revalidatePath("/admin/amostras");
+  return { ok: "Amostra apagada." };
 }

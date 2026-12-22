@@ -11,6 +11,7 @@ const NOINDEX_PATHS = [
   "/", // apresentação do sistema; a página de vendas oficial é webtenda.com.br
   "/entrar",
   "/esqueci-senha",
+  "/ativar/:path*",
   "/cadastro/:path*",
   "/painel/:path*",
   "/selo/:path*",
